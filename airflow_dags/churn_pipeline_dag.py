@@ -3,52 +3,54 @@ from airflow import DAG
 from airflow.operators.python import PythonOperator
 import subprocess
 
-def run_cmd(cmd: str):
-    result = subprocess.run(cmd, shell=True, check=True, capture_output=True, text=True)
-    print(result.stdout)
+PROJECT_DIR = "/opt/project"
+
+def run_step(step: str):
+    cmd = f"cd {PROJECT_DIR} && python {step}"
+    subprocess.run(cmd, shell=True, check=True)
 
 with DAG(
     dag_id="churn_mlops_pipeline",
     start_date=datetime(2026, 1, 1),
-    schedule_interval=None,
+    schedule=None,
     catchup=False,
-    tags=["churn", "mlops"]
+    tags=["churn", "mlops"],
 ) as dag:
 
-    ingestion = PythonOperator(
+    data_ingestion = PythonOperator(
         task_id="data_ingestion",
-        python_callable=run_cmd,
-        op_args=["python src/data_ingestion.py"]
+        python_callable=run_step,
+        op_args=["src/data_ingestion.py"],
     )
 
-    validation = PythonOperator(
+    data_validation = PythonOperator(
         task_id="data_validation",
-        python_callable=run_cmd,
-        op_args=["python src/preprocessing.py"]
+        python_callable=run_step,
+        op_args=["src/preprocessing.py"],
     )
 
     feature_engineering = PythonOperator(
         task_id="feature_engineering",
-        python_callable=run_cmd,
-        op_args=["echo Feature engineering is inside preprocessing"]
+        python_callable=run_step,
+        op_args=["src/preprocessing.py"],
     )
 
-    training = PythonOperator(
+    model_training = PythonOperator(
         task_id="model_training",
-        python_callable=run_cmd,
-        op_args=["python src/train.py"]
+        python_callable=run_step,
+        op_args=["src/train.py"],
     )
 
-    evaluation = PythonOperator(
+    model_evaluation = PythonOperator(
         task_id="model_evaluation",
-        python_callable=run_cmd,
-        op_args=["python src/evaluate.py"]
+        python_callable=run_step,
+        op_args=["src/evaluate.py"],
     )
 
-    registration = PythonOperator(
+    model_registration = PythonOperator(
         task_id="model_registration",
-        python_callable=run_cmd,
-        op_args=["echo Model saved at models/best_model.joblib"]
+        python_callable=run_step,
+        op_args=["src/evaluate.py"],
     )
 
-    ingestion >> validation >> feature_engineering >> training >> evaluation >> registration
+    data_ingestion >> data_validation >> feature_engineering >> model_training >> model_evaluation >> model_registration
