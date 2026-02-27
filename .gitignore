@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Outputs
+data/processed/
+models/
+mlruns/
+.airflow/
+
+# OS
+.DS_Store
+Thumbs.db
