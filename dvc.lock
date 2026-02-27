@@ -1,0 +1,106 @@
+schema: '2.0'
+stages:
+  data_ingestion:
+    cmd: python src/data_ingestion.py
+    deps:
+    - path: data/raw/Churn Prediction DataSet.csv
+      hash: md5
+      md5: 0f9de68e012bd3aed5fa7cdc9fc421af
+      size: 977501
+    - path: src/data_ingestion.py
+      hash: md5
+      md5: cc8b2d3ffb055b3054020e7866c742a8
+      size: 681
+    outs:
+    - path: data/processed/raw_loaded.csv
+      hash: md5
+      md5: 6d81113a0accd5200a1f76c1ee200f4e
+      size: 900801
+  preprocessing:
+    cmd: python src/preprocessing.py
+    deps:
+    - path: data/processed/raw_loaded.csv
+      hash: md5
+      md5: 6d81113a0accd5200a1f76c1ee200f4e
+      size: 900801
+    - path: src/preprocessing.py
+      hash: md5
+      md5: a01c1897091085a5a2154e6ba92bbe6d
+      size: 2856
+    outs:
+    - path: data/processed/X_test.csv
+      hash: md5
+      md5: 08e0871e690c7204d9a219c4a61d698a
+      size: 176130
+    - path: data/processed/X_train.csv
+      hash: md5
+      md5: 0854934479e2ccabff20661f826a18ac
+      size: 702636
+    - path: data/processed/y_test.csv
+      hash: md5
+      md5: e958151f165f7f472b725188c9e97a20
+      size: 4234
+    - path: data/processed/y_train.csv
+      hash: md5
+      md5: f597c5156799e0428077438ebc926949
+      size: 16909
+    - path: reports/data_validation.json
+      hash: md5
+      md5: 43b2f95aa2879f29626f89f10d3369db
+      size: 686
+  training:
+    cmd: python src/train.py
+    deps:
+    - path: data/processed/X_test.csv
+      hash: md5
+      md5: 08e0871e690c7204d9a219c4a61d698a
+      size: 176130
+    - path: data/processed/X_train.csv
+      hash: md5
+      md5: 0854934479e2ccabff20661f826a18ac
+      size: 702636
+    - path: data/processed/y_test.csv
+      hash: md5
+      md5: e958151f165f7f472b725188c9e97a20
+      size: 4234
+    - path: data/processed/y_train.csv
+      hash: md5
+      md5: f597c5156799e0428077438ebc926949
+      size: 16909
+    - path: src/train.py
+      hash: md5
+      md5: 4e87570af491835cb815fdecabcc03be
+      size: 5991
+    outs:
+    - path: models/best_model.joblib
+      hash: md5
+      md5: ef22411ad85a85b95cf2042562881602
+      size: 9623
+    - path: models/best_model_meta.json
+      hash: md5
+      md5: 6199a60e9a79107e606973583aeb3e98
+      size: 279
+  evaluation:
+    cmd: python src/evaluate.py
+    deps:
+    - path: data/processed/X_test.csv
+      hash: md5
+      md5: 08e0871e690c7204d9a219c4a61d698a
+      size: 176130
+    - path: data/processed/y_test.csv
+      hash: md5
+      md5: e958151f165f7f472b725188c9e97a20
+      size: 4234
+    - path: models/best_model.joblib
+      hash: md5
+      md5: ef22411ad85a85b95cf2042562881602
+      size: 9623
+    - path: src/evaluate.py
+      hash: md5
+      md5: 10e036a9ea43962419b59b4cd2dd551a
+      size: 1397
+    outs:
+    - path: reports/metrics.json
+      hash: md5
+      md5: 3a2919fbd6f566b73a8d2a5469900788
+      size: 170

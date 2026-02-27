@@ -1,16 +1,15 @@
 pandas==2.2.2
 numpy==1.26.4
-scikit-learn==1.5.1
-matplotlib==3.9.1
+scikit-learn==1.4.2
+matplotlib==3.8.4
 joblib==1.4.2
 
-pathspec>=0.12.1,<0.13
-dvc==3.53.2
+dvc==3.50.1
 
-mlflow==2.14.3
+mlflow==2.13.1
 
 fastapi==0.111.0
 uvicorn==0.30.1
-pydantic==2.8.2
 
+# XGBoost - choose ONE depending on your machine:
 xgboost==2.0.3
