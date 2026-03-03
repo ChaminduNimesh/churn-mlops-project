@@ -1,5 +1,7 @@
 import os
 import json
+from pathlib import Path
+
 import joblib
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -20,16 +22,34 @@ from sklearn.metrics import (
     roc_auc_score, confusion_matrix, RocCurveDisplay
 )
 
-X_TRAIN_PATH = os.path.join("data", "processed", "X_train.csv")
-Y_TRAIN_PATH = os.path.join("data", "processed", "y_train.csv")
-X_TEST_PATH  = os.path.join("data", "processed", "X_test.csv")
-Y_TEST_PATH  = os.path.join("data", "processed", "y_test.csv")
+# -----------------------------
+# Paths (container-safe)
+# -----------------------------
+PROJECT_DIR = Path(__file__).resolve().parents[1]   # /opt/project
+MLRUNS_DIR = PROJECT_DIR / "mlruns"
+ARTIFACT_DIR = PROJECT_DIR / "ml_artifacts"
+MODELS_DIR = PROJECT_DIR / "models"
 
-BEST_MODEL_PATH = os.path.join("models", "best_model.joblib")
-BEST_MODEL_META = os.path.join("models", "best_model_meta.json")
+X_TRAIN_PATH = PROJECT_DIR / "data" / "processed" / "X_train.csv"
+Y_TRAIN_PATH = PROJECT_DIR / "data" / "processed" / "y_train.csv"
+X_TEST_PATH  = PROJECT_DIR / "data" / "processed" / "X_test.csv"
+Y_TEST_PATH  = PROJECT_DIR / "data" / "processed" / "y_test.csv"
+
+BEST_MODEL_PATH = MODELS_DIR / "best_model.joblib"
+BEST_MODEL_META = MODELS_DIR / "best_model_meta.json"
 
 EXPERIMENT_NAME = "Churn_Model_Comparison"
 RANDOM_STATE = 42
+
+# Make sure folders exist
+MLRUNS_DIR.mkdir(parents=True, exist_ok=True)
+ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+
+# Force MLflow to local file store INSIDE container
+mlflow.set_tracking_uri(f"file:{MLRUNS_DIR.as_posix()}")
+mlflow.set_experiment(EXPERIMENT_NAME)
+
 
 def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     numeric_cols = [c for c in X.columns if pd.api.types.is_numeric_dtype(X[c])]
@@ -52,7 +72,8 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
         ]
     )
 
-def plot_confusion(cm, out_path: str, title: str):
+
+def plot_confusion(cm, out_path: Path, title: str):
     fig = plt.figure()
     plt.imshow(cm)
     plt.title(title)
@@ -62,8 +83,9 @@ def plot_confusion(cm, out_path: str, title: str):
         for j in range(cm.shape[1]):
             plt.text(j, i, str(cm[i, j]), ha="center", va="center")
     plt.tight_layout()
-    fig.savefig(out_path, dpi=150)
+    fig.savefig(out_path.as_posix(), dpi=150)
     plt.close(fig)
+
 
 def evaluate_run(y_true, y_pred, y_prob):
     return {
@@ -74,13 +96,11 @@ def evaluate_run(y_true, y_pred, y_prob):
         "roc_auc": float(roc_auc_score(y_true, y_prob)),
     }
 
-def main():
-    os.makedirs("models", exist_ok=True)
-    os.makedirs("reports", exist_ok=True)
-    os.makedirs("ml_artifacts", exist_ok=True)
 
+def main():
+    # Verify files exist
     for p in [X_TRAIN_PATH, Y_TRAIN_PATH, X_TEST_PATH, Y_TEST_PATH]:
-        if not os.path.exists(p):
+        if not p.exists():
             raise FileNotFoundError(f"Missing: {p}. Run preprocessing first.")
 
     X_train = pd.read_csv(X_TRAIN_PATH)
@@ -109,8 +129,6 @@ def main():
     except Exception:
         models.append(("GradientBoosting", GradientBoostingClassifier(random_state=RANDOM_STATE)))
 
-    mlflow.set_experiment(EXPERIMENT_NAME)
-
     best_name, best_auc, best_pipeline, best_metrics = None, -1.0, None, None
 
     for name, clf in models:
@@ -132,18 +150,18 @@ def main():
                 mlflow.log_metric(k, v)
 
             cm = confusion_matrix(y_test, y_pred)
-            cm_path = os.path.join("ml_artifacts", f"{name}_confusion_matrix.png")
+            cm_path = ARTIFACT_DIR / f"{name}_confusion_matrix.png"
             plot_confusion(cm, cm_path, f"{name} Confusion Matrix")
-            mlflow.log_artifact(cm_path, artifact_path="plots")
+            mlflow.log_artifact(cm_path.as_posix(), artifact_path="plots")
 
-            roc_path = os.path.join("ml_artifacts", f"{name}_roc_curve.png")
+            roc_path = ARTIFACT_DIR / f"{name}_roc_curve.png"
             fig = plt.figure()
             RocCurveDisplay.from_predictions(y_test, y_prob)
             plt.title(f"{name} ROC Curve")
             plt.tight_layout()
-            fig.savefig(roc_path, dpi=150)
+            fig.savefig(roc_path.as_posix(), dpi=150)
             plt.close(fig)
-            mlflow.log_artifact(roc_path, artifact_path="plots")
+            mlflow.log_artifact(roc_path.as_posix(), artifact_path="plots")
 
             mlflow.sklearn.log_model(pipe, artifact_path="model")
 
@@ -155,15 +173,15 @@ def main():
                 best_pipeline = pipe
                 best_metrics = metrics
 
-    joblib.dump(best_pipeline, BEST_MODEL_PATH)
+    joblib.dump(best_pipeline, BEST_MODEL_PATH.as_posix())
 
     meta = {"best_model": best_name, "best_roc_auc": best_auc, "metrics": best_metrics}
-    with open(BEST_MODEL_META, "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2)
+    BEST_MODEL_META.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     print(f"[OK] Best model = {best_name} | ROC-AUC={best_auc:.4f}")
     print(f"[OK] Saved -> {BEST_MODEL_PATH}")
     print(f"[OK] Metadata -> {BEST_MODEL_META}")
+
 
 if __name__ == "__main__":
     main()

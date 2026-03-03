@@ -69,8 +69,8 @@ stages:
       size: 16909
     - path: src/train.py
       hash: md5
-      md5: 4e87570af491835cb815fdecabcc03be
-      size: 5991
+      md5: 859cfe50cfcd8104f63919943717c462
+      size: 6464
     outs:
     - path: models/best_model.joblib
       hash: md5
